@@ -1,21 +1,16 @@
 // port-lint: source map/entry.rs
 // Derived from the Rust standard library (rust-lang/rust),
 // copyright The Rust Project Developers, dual-licensed Apache-2.0 / MIT.
-@file:OptIn(kotlin.experimental.ExperimentalObjCRefinement::class)
 
 package io.github.kotlinmania.btree
-
-import kotlin.native.HiddenFromObjC
 
 /**
  * A view into a single entry in a map, which may either be vacant or occupied.
  *
  * This sealed class is constructed by [BTreeMap.entry].
  */
-@HiddenFromObjC
 sealed class Entry<K, V> {
     /** A vacant entry. */
-    @HiddenFromObjC
     class Vacant<K, V>(
         val entry: VacantEntry<K, V>,
     ) : Entry<K, V>() {
@@ -23,7 +18,6 @@ sealed class Entry<K, V> {
     }
 
     /** An occupied entry. */
-    @HiddenFromObjC
     class Occupied<K, V>(
         val entry: OccupiedEntry<K, V>,
     ) : Entry<K, V>() {
@@ -125,7 +119,6 @@ sealed class Entry<K, V> {
 /**
  * A view into a vacant entry in a `BTreeMap`. It is part of the [Entry] enum.
  */
-@HiddenFromObjC
 class VacantEntry<K, V> internal constructor(
     internal var key: K,
     /** `null` for an (empty) map without root. */
@@ -184,7 +177,6 @@ class VacantEntry<K, V> internal constructor(
 /**
  * A view into an occupied entry in a `BTreeMap`. It is part of the [Entry] enum.
  */
-@HiddenFromObjC
 class OccupiedEntry<K, V> internal constructor(
     internal var handle: Handle<NodeRef<Marker.Mut, K, V, Marker.LeafOrInternal>, Marker.KV>,
     internal val dormantMap: DormantMutRef<BTreeMap<K, V>>,
@@ -244,7 +236,6 @@ class OccupiedEntry<K, V> internal constructor(
  * Contains the occupied entry, and the value that was not inserted.
  * Note: Kotlin / JVM prohibits subclasses of [Throwable] from being generic.
  */
-@HiddenFromObjC
 class OccupiedError internal constructor(
     /** The entry in the map that was already occupied. */
     val entry: OccupiedEntry<*, *>,

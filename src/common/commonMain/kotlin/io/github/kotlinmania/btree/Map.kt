@@ -1,11 +1,8 @@
 // port-lint: source map.rs
 // Derived from the Rust standard library (rust-lang/rust),
 // copyright The Rust Project Developers, dual-licensed Apache-2.0 / MIT.
-@file:OptIn(kotlin.experimental.ExperimentalObjCRefinement::class)
 
 package io.github.kotlinmania.btree
-
-import kotlin.native.HiddenFromObjC
 
 /**
  * Minimum number of elements in a node that is not a root.
@@ -23,7 +20,6 @@ internal const val MIN_LEN: Int = MIN_LEN_AFTER_SPLIT
  * Implements [MutableMap] so consumers can import the Kotlin collections idioms
  * for free.
  */
-@HiddenFromObjC
 class BTreeMap<K, V>(
     internal val comparator: Comparator<in K>? = null,
 ) : MutableMap<K, V> {
@@ -680,11 +676,9 @@ class BTreeMap<K, V>(
     }
 
     /** Gets an iterator over the keys of the map, in sorted order. */
-    @HiddenFromObjC
     fun keys(): Keys<K, V> = Keys(iter())
 
     /** Gets an iterator over the values of the map, in order by key. */
-    @HiddenFromObjC
     fun values(): Values<K, V> = Values(iter())
 
     /** Gets a mutable iterator over the values of the map. */
@@ -756,7 +750,6 @@ class BTreeMap<K, V>(
 
     companion object {
         /** Makes a new, empty `BTreeMap`. Does not allocate anything on its own. */
-        @HiddenFromObjC
         fun <K : Comparable<K>, V> new(): BTreeMap<K, V> = BTreeMap()
 
         /**
@@ -775,7 +768,6 @@ class BTreeMap<K, V>(
         }
 
         /** Creates an empty `BTreeMap`. */
-        @HiddenFromObjC
         fun <K : Comparable<K>, V> default(): BTreeMap<K, V> = BTreeMap()
 
         /** Makes a `BTreeMap` from a sorted iterator. */
@@ -1017,13 +1009,11 @@ object MutableMapIntoIter
 
 object CopiedMapExtend
 
-@HiddenFromObjC
 fun <K, V> BTreeMap<K, V>.intoIter(route: SharedMapIntoIter): Iter<K, V> =
     when (route) {
         SharedMapIntoIter -> iter()
     }
 
-@HiddenFromObjC
 fun <K, V> BTreeMap<K, V>.intoIter(route: MutableMapIntoIter): IterMut<K, V> =
     when (route) {
         MutableMapIntoIter -> iterMut()
@@ -1110,7 +1100,6 @@ internal fun <K> BTreeMap<K, SetValZST>.getOrInsertWith(
  * with read-only `setValue` (throws — entries from [BTreeMap.iter] are not
  * mutable through `setValue`; use [BTreeMap.iterMut] for that).
  */
-@HiddenFromObjC
 class Iter<K, V> internal constructor(
     internal var range: LazyLeafRange<Marker.Immut, K, V>,
     internal var length: Int,
@@ -1156,7 +1145,6 @@ class Iter<K, V> internal constructor(
         /**
          * Creates an empty [Iter].
          */
-        @HiddenFromObjC
         fun <K, V> default(): Iter<K, V> = Iter(LazyLeafRange.none(), 0)
     }
 }
@@ -1169,7 +1157,6 @@ class Iter<K, V> internal constructor(
  * A mutable iterator over the entries of a `BTreeMap`. The yielded entries
  * support `setValue` for in-place value updates.
  */
-@HiddenFromObjC
 class IterMut<K, V> internal constructor(
     internal var range: LazyLeafRange<Marker.ValMut, K, V>,
     internal var length: Int,
@@ -1262,7 +1249,6 @@ class IterMut<K, V> internal constructor(
         /**
          * Creates an empty [IterMut].
          */
-        @HiddenFromObjC
         fun <K, V> default(): IterMut<K, V> = IterMut(LazyLeafRange.none(), 0, BTreeMap())
     }
 }
@@ -1301,7 +1287,6 @@ private fun <K, V> mutEntry(
  * An owning iterator over the entries of a `BTreeMap`, sorted by key. Walks
  * a dying tree, dropping the link to each node as it advances.
  */
-@HiddenFromObjC
 class IntoIter<K, V> internal constructor(
     internal var range: LazyLeafRange<Marker.Dying, K, V>,
     internal var length: Int,
@@ -1396,7 +1381,6 @@ class IntoIter<K, V> internal constructor(
         /**
          * Creates an empty [IntoIter].
          */
-        @HiddenFromObjC
         fun <K, V> default(): IntoIter<K, V> = IntoIter(LazyLeafRange.none(), 0)
     }
 }
@@ -1406,7 +1390,6 @@ class IntoIter<K, V> internal constructor(
 // ============================================================================
 
 /** An iterator over the keys of a `BTreeMap`. */
-@HiddenFromObjC
 class Keys<K, V> internal constructor(
     internal val inner: Iter<K, V>,
 ) : Iterator<K> {
@@ -1443,13 +1426,11 @@ class Keys<K, V> internal constructor(
         /**
          * Creates an empty [Keys].
          */
-        @HiddenFromObjC
         fun <K, V> default(): Keys<K, V> = Keys(Iter.default())
     }
 }
 
 /** An iterator over the values of a `BTreeMap`. */
-@HiddenFromObjC
 class Values<K, V> internal constructor(
     internal val inner: Iter<K, V>,
 ) : Iterator<V> {
@@ -1482,13 +1463,11 @@ class Values<K, V> internal constructor(
         /**
          * Creates an empty [Values].
          */
-        @HiddenFromObjC
         fun <K, V> default(): Values<K, V> = Values(Iter.default())
     }
 }
 
 /** A mutable iterator over the values of a `BTreeMap`. */
-@HiddenFromObjC
 class ValuesMut<K, V> internal constructor(
     internal val inner: IterMut<K, V>,
 ) : MutableIterator<V> {
@@ -1526,13 +1505,11 @@ class ValuesMut<K, V> internal constructor(
         /**
          * Creates an empty [ValuesMut].
          */
-        @HiddenFromObjC
         fun <K, V> default(): ValuesMut<K, V> = ValuesMut(IterMut.default())
     }
 }
 
 /** An owning iterator over the keys of a `BTreeMap`. */
-@HiddenFromObjC
 class IntoKeys<K, V> internal constructor(
     internal val inner: IntoIter<K, V>,
 ) : Iterator<K> {
@@ -1572,13 +1549,11 @@ class IntoKeys<K, V> internal constructor(
         /**
          * Creates an empty [IntoKeys].
          */
-        @HiddenFromObjC
         fun <K, V> default(): IntoKeys<K, V> = IntoKeys(IntoIter.default())
     }
 }
 
 /** An owning iterator over the values of a `BTreeMap`. */
-@HiddenFromObjC
 class IntoValues<K, V> internal constructor(
     internal val inner: IntoIter<K, V>,
 ) : Iterator<V> {
@@ -1614,7 +1589,6 @@ class IntoValues<K, V> internal constructor(
         /**
          * Creates an empty [IntoValues].
          */
-        @HiddenFromObjC
         fun <K, V> default(): IntoValues<K, V> = IntoValues(IntoIter.default())
     }
 }
@@ -1628,7 +1602,6 @@ class IntoValues<K, V> internal constructor(
  *
  * Constructed via [BTreeMap.range].
  */
-@HiddenFromObjC
 class Range<K, V> internal constructor(
     internal var inner: LeafRange<Marker.Immut, K, V>,
 ) : Iterator<Pair<K, V>> {
@@ -1668,7 +1641,6 @@ class Range<K, V> internal constructor(
         /**
          * Creates an empty [Range].
          */
-        @HiddenFromObjC
         fun <K, V> default(): Range<K, V> = Range(LeafRange.none())
     }
 }
@@ -1677,7 +1649,6 @@ class Range<K, V> internal constructor(
  * A mutable iterator over a sub-range of entries in a `BTreeMap`. Constructed
  * via [BTreeMap.rangeMut].
  */
-@HiddenFromObjC
 class RangeMut<K, V> internal constructor(
     internal var inner: LeafRange<Marker.ValMut, K, V>,
 ) : Iterator<Pair<K, V>> {
@@ -1709,7 +1680,6 @@ class RangeMut<K, V> internal constructor(
         /**
          * Creates an empty [RangeMut].
          */
-        @HiddenFromObjC
         fun <K, V> default(): RangeMut<K, V> = RangeMut(LeafRange.none())
     }
 }
@@ -1727,7 +1697,6 @@ class RangeMut<K, V> internal constructor(
  * elements stay in the map; consumers must drive the iterator to completion
  * if they want every match removed.
  */
-@HiddenFromObjC
 class ExtractIf<K, V> internal constructor(
     internal val inner: ExtractIfInner<K, V>,
     internal val pred: (K, V) -> Boolean,
@@ -1840,7 +1809,6 @@ internal class ExtractIfInner<K, V>(
  * Cursors point to a gap between two elements and operate on the immediately
  * adjacent ones.
  */
-@HiddenFromObjC
 class Cursor<K, V> internal constructor(
     internal var current: Handle<NodeRef<Marker.Immut, K, V, Marker.Leaf>, Marker.Edge>?,
     internal var root: NodeRef<Marker.Owned, K, V, Marker.LeafOrInternal>?,
@@ -1924,7 +1892,6 @@ class Cursor<K, V> internal constructor(
  * (ascending key order). [CursorMutKey] is the lower-level variant that
  * allows mutating keys directly with the additional caller obligation.
  */
-@HiddenFromObjC
 class CursorMut<K, V> internal constructor(
     internal val inner: CursorMutKey<K, V>,
 ) {
@@ -2015,7 +1982,6 @@ class CursorMut<K, V> internal constructor(
  * Mutating keys can violate the `BTreeMap` invariants. The caller is
  * responsible for keeping the tree in valid state.
  */
-@HiddenFromObjC
 class CursorMutKey<K, V> internal constructor(
     internal var current: Handle<NodeRef<Marker.Mut, K, V, Marker.Leaf>, Marker.Edge>?,
     internal val dormantMap: DormantMutRef<BTreeMap<K, V>>,
@@ -2261,7 +2227,6 @@ class CursorMutKey<K, V> internal constructor(
  * the key being inserted is not properly ordered with regards to its
  * neighbours.
  */
-@HiddenFromObjC
 class UnorderedKeyError : Exception("key is not properly ordered relative to neighbors") {
     override fun toString(): String = "UnorderedKeyError"
 }

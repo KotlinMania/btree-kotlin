@@ -1,11 +1,8 @@
 // port-lint: source set.rs
 // Derived from the Rust standard library (rust-lang/rust),
 // copyright The Rust Project Developers, dual-licensed Apache-2.0 / MIT.
-@file:OptIn(kotlin.experimental.ExperimentalObjCRefinement::class)
 
 package io.github.kotlinmania.btree
-
-import kotlin.native.HiddenFromObjC
 
 /** Estimated relative size at which searching beats iterating. */
 private const val ITER_PERFORMANCE_TIPPING_SIZE_DIFF: Int = 16
@@ -28,7 +25,6 @@ private const val ITER_PERFORMANCE_TIPPING_SIZE_DIFF: Int = 16
  * and take worst-case logarithmic and amortized constant time per item
  * returned.
  */
-@HiddenFromObjC
 class BTreeSet<T> private constructor(
     private val comparator: Comparator<in T>?,
     internal val map: BTreeMap<T, SetValZST>,
@@ -51,15 +47,12 @@ class BTreeSet<T> private constructor(
     /** Makes a new `BTreeSet` with a reasonable choice of B. */
     companion object {
         /** Makes a new, empty `BTreeSet`. Does not allocate anything on its own. */
-        @HiddenFromObjC
         fun <T> new(): BTreeSet<T> = BTreeSet()
 
         /** Makes a new, empty `BTreeSet` with a reasonable choice of B. */
-        @HiddenFromObjC
         fun <T> newIn(): BTreeSet<T> = BTreeSet()
 
         /** Creates an empty `BTreeSet`. */
-        @HiddenFromObjC
         fun <T> default(): BTreeSet<T> = BTreeSet()
 
         /** Constructs a `BTreeSet` from any source of values. */
@@ -659,7 +652,6 @@ class BTreeSet<T> private constructor(
     // ========================================================================
 
     /** An iterator over the items of a `BTreeSet`. Created by [iter]. */
-    @HiddenFromObjC
     class Iter<T> internal constructor(
         internal val inner: io.github.kotlinmania.btree.Iter<T, SetValZST>,
     ) : Iterator<T> {
@@ -690,7 +682,6 @@ class BTreeSet<T> private constructor(
 
         companion object {
             /** Creates an empty [BTreeSet.Iter]. */
-            @HiddenFromObjC
             fun <T> default(): Iter<T> =
                 Iter(
                     io.github.kotlinmania.btree.Iter
@@ -700,7 +691,6 @@ class BTreeSet<T> private constructor(
     }
 
     /** An owning iterator over the items of a `BTreeSet` in ascending order. */
-    @HiddenFromObjC
     class IntoIter<T> internal constructor(
         internal val inner: io.github.kotlinmania.btree.IntoIter<T, SetValZST>,
     ) : Iterator<T> {
@@ -736,7 +726,6 @@ class BTreeSet<T> private constructor(
 
         companion object {
             /** Creates an empty [BTreeSet.IntoIter]. */
-            @HiddenFromObjC
             fun <T> default(): IntoIter<T> =
                 IntoIter(
                     io.github.kotlinmania.btree.IntoIter
@@ -749,7 +738,6 @@ class BTreeSet<T> private constructor(
      * An iterator over a sub-range of items in a `BTreeSet`. Created by
      * [BTreeSet.range].
      */
-    @HiddenFromObjC
     class Range<T> internal constructor(
         internal val inner: io.github.kotlinmania.btree.Range<T, SetValZST>,
     ) : Iterator<T> {
@@ -777,7 +765,6 @@ class BTreeSet<T> private constructor(
 
         companion object {
             /** Creates an empty [BTreeSet.Range]. */
-            @HiddenFromObjC
             fun <T> default(): Range<T> =
                 Range(
                     io.github.kotlinmania.btree.Range
@@ -789,7 +776,6 @@ class BTreeSet<T> private constructor(
     /**
      * A lazy iterator producing elements in the difference of `BTreeSet`s.
      */
-    @HiddenFromObjC
     class Difference<T> internal constructor(
         internal var inner: DifferenceInner<T>,
         private val compare: (T, T) -> Int,
@@ -882,7 +868,6 @@ class BTreeSet<T> private constructor(
      * A lazy iterator producing elements in the symmetric difference of
      * `BTreeSet`s.
      */
-    @HiddenFromObjC
     class SymmetricDifference<T> internal constructor(
         internal val inner: MergeIterInner<T>,
         private val compare: (T, T) -> Int,
@@ -934,7 +919,6 @@ class BTreeSet<T> private constructor(
     /**
      * A lazy iterator producing elements in the intersection of `BTreeSet`s.
      */
-    @HiddenFromObjC
     class Intersection<T> internal constructor(
         internal var inner: IntersectionInner<T>,
         private val compare: (T, T) -> Int,
@@ -1016,7 +1000,6 @@ class BTreeSet<T> private constructor(
     /**
      * A lazy iterator producing elements in the union of `BTreeSet`s.
      */
-    @HiddenFromObjC
     class Union<T> internal constructor(
         internal val inner: MergeIterInner<T>,
         private val compare: (T, T) -> Int,
@@ -1063,7 +1046,6 @@ class BTreeSet<T> private constructor(
     }
 
     /** Iterator returned by [extractIf]. */
-    @HiddenFromObjC
     class ExtractIf<T> internal constructor(
         internal val inner: io.github.kotlinmania.btree.ExtractIf<T, SetValZST>,
     ) : Iterator<T> {
@@ -1094,7 +1076,6 @@ class BTreeSet<T> private constructor(
      *
      * A `Cursor` is created with [BTreeSet.lowerBound] and [BTreeSet.upperBound].
      */
-    @HiddenFromObjC
     class Cursor<K> internal constructor(
         internal val inner: io.github.kotlinmania.btree.Cursor<K, SetValZST>,
     ) {
@@ -1119,7 +1100,6 @@ class BTreeSet<T> private constructor(
     /**
      * A cursor over a `BTreeSet` with editing operations.
      */
-    @HiddenFromObjC
     class CursorMut<T> internal constructor(
         internal val inner: io.github.kotlinmania.btree.CursorMut<T, SetValZST>,
     ) {
@@ -1171,7 +1151,6 @@ class BTreeSet<T> private constructor(
      * SAFETY: callers must ensure all elements remain in sorted order and
      * unique while the cursor is held.
      */
-    @HiddenFromObjC
     class CursorMutKey<T> internal constructor(
         internal val inner: io.github.kotlinmania.btree.CursorMutKey<T, SetValZST>,
     ) {
@@ -1218,13 +1197,11 @@ object SharedSetIntoIter
 
 object CopiedSetExtend
 
-@HiddenFromObjC
 fun <T> BTreeSet<T>.intoIter(route: SharedSetIntoIter): BTreeSet.Iter<T> =
     when (route) {
         SharedSetIntoIter -> iter()
     }
 
-@HiddenFromObjC
 fun <T> BTreeSet<T>.extend(
     iter: Iterable<T>,
     route: CopiedSetExtend,
@@ -1234,7 +1211,6 @@ fun <T> BTreeSet<T>.extend(
     }
 }
 
-@HiddenFromObjC
 fun <T> BTreeSet<T>.extendOne(
     value: T,
     route: CopiedSetExtend,
@@ -1357,16 +1333,13 @@ private fun <T> unboundedSet(): RangeBounds<T> =
  *
  * This `enum` is constructed from the [`BTreeSet.entry`] method.
  */
-@HiddenFromObjC
 sealed class SetEntry<T> {
     /** A view into an occupied entry in a `BTreeSet`. */
-    @HiddenFromObjC
     class Occupied<T>(
         val entry: SetOccupiedEntry<T>,
     ) : SetEntry<T>()
 
     /** A view into a vacant entry in a `BTreeSet`. */
-    @HiddenFromObjC
     class Vacant<T>(
         val entry: SetVacantEntry<T>,
     ) : SetEntry<T>()
@@ -1378,7 +1351,6 @@ sealed class SetEntry<T> {
         }
 }
 
-@HiddenFromObjC
 class SetOccupiedEntry<T> internal constructor(
     internal val inner: OccupiedEntry<T, SetValZST>,
 ) {
@@ -1387,7 +1359,6 @@ class SetOccupiedEntry<T> internal constructor(
     fun remove(): T = inner.removeEntry().first
 }
 
-@HiddenFromObjC
 class SetVacantEntry<T> internal constructor(
     internal val inner: VacantEntry<T, SetValZST>,
 ) {
