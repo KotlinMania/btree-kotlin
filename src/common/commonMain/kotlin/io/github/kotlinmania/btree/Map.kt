@@ -907,13 +907,13 @@ class BTreeMap<K, V>(
     // ---- MutableMap views: entries / keys / values --------------------------
 
     override val entries: MutableSet<MutableMap.MutableEntry<K, V>>
-        get() = EntrySetView(this)
+        get() = entrySetView(this)
 
     override val keys: MutableSet<K>
-        get() = KeySetView(this)
+        get() = keySetView(this)
 
     override val values: MutableCollection<V>
-        get() = ValueCollectionView(this)
+        get() = valueCollectionView(this)
 
     override fun putAll(from: Map<out K, V>) {
         for ((k, v) in from) put(k, v)
@@ -932,7 +932,7 @@ class BTreeMap<K, V>(
 
             override fun next(): MutableMap.MutableEntry<K, V> {
                 val (k, v) = inner.next()
-                return MutEntry(map, k, v)
+                return mutEntry(map, k, v)
             }
 
             override fun remove() = inner.remove()
@@ -1158,14 +1158,6 @@ class Iter<K, V> internal constructor(
     }
 }
 
-/** An immutable entry shape: `setValue` is unsupported. */
-internal class ReadOnlyEntry<K, V>(
-    override val key: K,
-    override val value: V,
-) : MutableMap.MutableEntry<K, V> {
-    override fun setValue(newValue: V): V = throw UnsupportedOperationException("Iter yields read-only entries; use iterMut for mutation")
-}
-
 // ============================================================================
 // IterMut
 // ============================================================================
@@ -1242,23 +1234,28 @@ class IterMut<K, V> internal constructor(
 /**
  * A mutable entry that writes through to the underlying [BTreeMap] via
  * [BTreeMap.put]. The entry's `value` field is a snapshot at the time of
- * iteration; [setValue] returns the previous value, matching the contract
- * of `MutableMap.MutableEntry`.
+ * iteration; [MutableMap.MutableEntry.setValue] returns the previous value,
+ * matching the contract of `MutableMap.MutableEntry`.
  */
-internal class MutEntry<K, V>(
-    private val map: BTreeMap<K, V>,
-    override val key: K,
-    private var current: V,
-) : MutableMap.MutableEntry<K, V> {
-    override val value: V get() = current
+private fun <K, V> mutEntry(
+    map: BTreeMap<K, V>,
+    entryKey: K,
+    initialValue: V,
+): MutableMap.MutableEntry<K, V> =
+    object : MutableMap.MutableEntry<K, V> {
+        private var current: V = initialValue
 
-    override fun setValue(newValue: V): V {
-        val old = current
-        map.put(key, newValue)
-        current = newValue
-        return old
+        override val key: K get() = entryKey
+
+        override val value: V get() = current
+
+        override fun setValue(newValue: V): V {
+            val old = current
+            map.put(entryKey, newValue)
+            current = newValue
+            return old
+        }
     }
-}
 
 // ============================================================================
 // IntoIter
@@ -1352,7 +1349,7 @@ class IntoIter<K, V> internal constructor(
     /**
      * Returns an immutable iterator of references over the remaining items.
      *
-     * Yields [ReadOnlyEntry] views over the still-walked tree; the dying
+     * Yields read-only entry views over the still-walked tree; the dying
      * tree must not be mutated through this view, only read.
      */
     internal fun iter(): Iter<K, V> = Iter(range.reborrow(), length)
@@ -2248,65 +2245,62 @@ class UnorderedKeyError : Exception("key is not properly ordered relative to nei
 // MutableMap views (entries / keys / values)
 // ============================================================================
 
-private class EntrySetView<K, V>(
-    private val map: BTreeMap<K, V>,
-) : AbstractMutableSet<MutableMap.MutableEntry<K, V>>() {
-    override val size: Int get() = map.size
+private fun <K, V> entrySetView(map: BTreeMap<K, V>): MutableSet<MutableMap.MutableEntry<K, V>> =
+    object : AbstractMutableSet<MutableMap.MutableEntry<K, V>>() {
+        override val size: Int get() = map.size
 
-    override fun add(element: MutableMap.MutableEntry<K, V>): Boolean {
-        val prior = map.put(element.key, element.value)
-        return prior == null || prior != element.value
-    }
-
-    override fun iterator(): MutableIterator<MutableMap.MutableEntry<K, V>> = map.iterMutEntries()
-
-    override fun contains(element: MutableMap.MutableEntry<K, V>): Boolean {
-        val v = map[element.key] ?: return false
-        return v == element.value
-    }
-}
-
-private class KeySetView<K, V>(
-    private val map: BTreeMap<K, V>,
-) : AbstractMutableSet<K>() {
-    override val size: Int get() = map.size
-
-    override fun add(element: K): Boolean =
-        throw UnsupportedOperationException(
-            "BTreeMap.keys cannot add a key without a value; use BTreeMap.put",
-        )
-
-    override fun iterator(): MutableIterator<K> =
-        object : MutableIterator<K> {
-            private val inner = map.iterMut()
-
-            override fun hasNext(): Boolean = inner.hasNext()
-
-            override fun next(): K {
-                if (!hasNext()) throw NoSuchElementException()
-                return inner.next().first
-            }
-
-            override fun remove() = inner.remove()
+        override fun add(element: MutableMap.MutableEntry<K, V>): Boolean {
+            val prior = map.put(element.key, element.value)
+            return prior == null || prior != element.value
         }
 
-    override fun contains(element: K): Boolean = map.containsKey(element)
+        override fun iterator(): MutableIterator<MutableMap.MutableEntry<K, V>> = map.iterMutEntries()
 
-    override fun remove(element: K): Boolean = map.remove(element) != null
-}
+        override fun contains(element: MutableMap.MutableEntry<K, V>): Boolean {
+            val v = map[element.key] ?: return false
+            return v == element.value
+        }
+    }
 
-private class ValueCollectionView<K, V>(
-    private val map: BTreeMap<K, V>,
-) : AbstractMutableCollection<V>() {
-    override val size: Int get() = map.size
+private fun <K, V> keySetView(map: BTreeMap<K, V>): MutableSet<K> =
+    object : AbstractMutableSet<K>() {
+        override val size: Int get() = map.size
 
-    override fun add(element: V): Boolean =
-        throw UnsupportedOperationException(
-            "BTreeMap.values cannot add a value without a key; use BTreeMap.put",
-        )
+        override fun add(element: K): Boolean =
+            throw UnsupportedOperationException(
+                "BTreeMap.keys cannot add a key without a value; use BTreeMap.put",
+            )
 
-    override fun iterator(): MutableIterator<V> = map.valuesMut()
-}
+        override fun iterator(): MutableIterator<K> =
+            object : MutableIterator<K> {
+                private val inner = map.iterMut()
+
+                override fun hasNext(): Boolean = inner.hasNext()
+
+                override fun next(): K {
+                    if (!hasNext()) throw NoSuchElementException()
+                    return inner.next().first
+                }
+
+                override fun remove() = inner.remove()
+            }
+
+        override fun contains(element: K): Boolean = map.containsKey(element)
+
+        override fun remove(element: K): Boolean = map.remove(element) != null
+    }
+
+private fun <K, V> valueCollectionView(map: BTreeMap<K, V>): MutableCollection<V> =
+    object : AbstractMutableCollection<V>() {
+        override val size: Int get() = map.size
+
+        override fun add(element: V): Boolean =
+            throw UnsupportedOperationException(
+                "BTreeMap.values cannot add a value without a key; use BTreeMap.put",
+            )
+
+        override fun iterator(): MutableIterator<V> = map.valuesMut()
+    }
 
 // ============================================================================
 // Helpers
