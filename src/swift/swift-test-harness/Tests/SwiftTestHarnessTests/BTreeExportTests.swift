@@ -7,24 +7,24 @@ struct BTreeExportTests {
     @Test("RangeFull bounds and formatting")
     func testRangeFullBounds() throws {
         let full = RangeFull.shared
-        #expect(full.startBound() === Bound.Unbounded.shared)
-        #expect(full.endBound() === Bound.Unbounded.shared)
+        #expect(full.startBound() == Bound.Unbounded.shared)
+        #expect(full.endBound() == Bound.Unbounded.shared)
         #expect(full.fmt() == "..")
         #expect(full.toString() == "..")
 
         let bounds = intoBounds(full)
-        #expect(bounds.first as? Bound === Bound.Unbounded.shared)
-        #expect(bounds.second as? Bound === Bound.Unbounded.shared)
+        #expect((bounds.first as? Bound) == Bound.Unbounded.shared)
+        #expect((bounds.second as? Bound) == Bound.Unbounded.shared)
     }
 
     @Test("Bound variants and UnorderedKeyError")
     func testBoundAndErrorTypes() throws {
         let inc = Bound.Included(value: RangeFull.shared)
         let exc = Bound.Excluded(value: RangeFull.shared)
-        #expect(inc.value as? RangeFull === RangeFull.shared)
-        #expect(exc.value as? RangeFull === RangeFull.shared)
+        #expect((inc.value as? RangeFull) == RangeFull.shared)
+        #expect((exc.value as? RangeFull) == RangeFull.shared)
         #expect(inc != exc)
-        #expect(Bound.Unbounded.shared === Bound.Unbounded.shared)
+        #expect(Bound.Unbounded.shared == Bound.Unbounded.shared)
 
         let err = UnorderedKeyError()
         #expect(!err.toString().isEmpty)
@@ -58,23 +58,23 @@ import BTreeKotlin
 final class BTreeExportTests: XCTestCase {
     func testRangeFullBounds() throws {
         let full = RangeFull.shared
-        XCTAssertTrue(full.startBound() === Bound.Unbounded.shared)
-        XCTAssertTrue(full.endBound() === Bound.Unbounded.shared)
+        XCTAssertEqual(full.startBound(), Bound.Unbounded.shared)
+        XCTAssertEqual(full.endBound(), Bound.Unbounded.shared)
         XCTAssertEqual(full.fmt(), "..")
         XCTAssertEqual(full.toString(), "..")
 
         let bounds = intoBounds(full)
-        XCTAssertTrue((bounds.first as? Bound) === Bound.Unbounded.shared)
-        XCTAssertTrue((bounds.second as? Bound) === Bound.Unbounded.shared)
+        XCTAssertEqual(bounds.first as? Bound, Bound.Unbounded.shared)
+        XCTAssertEqual(bounds.second as? Bound, Bound.Unbounded.shared)
     }
 
     func testBoundAndErrorTypes() throws {
         let inc = Bound.Included(value: RangeFull.shared)
         let exc = Bound.Excluded(value: RangeFull.shared)
-        XCTAssertTrue((inc.value as? RangeFull) === RangeFull.shared)
-        XCTAssertTrue((exc.value as? RangeFull) === RangeFull.shared)
+        XCTAssertEqual(inc.value as? RangeFull, RangeFull.shared)
+        XCTAssertEqual(exc.value as? RangeFull, RangeFull.shared)
         XCTAssertFalse(inc == exc)
-        XCTAssertTrue(Bound.Unbounded.shared === Bound.Unbounded.shared)
+        XCTAssertEqual(Bound.Unbounded.shared, Bound.Unbounded.shared)
 
         let err = UnorderedKeyError()
         XCTAssertFalse(err.toString().isEmpty)

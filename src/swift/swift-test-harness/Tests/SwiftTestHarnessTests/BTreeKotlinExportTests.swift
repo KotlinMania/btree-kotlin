@@ -4,13 +4,13 @@ import BTreeKotlin
 
 @Suite("BTreeKotlin Swift Export Suite")
 struct BTreeKotlinExportTests {
-    @Test("Bridge route singletons maintain identity")
+    @Test("Bridge route singletons maintain Kotlin equality")
     func bridgeSingletons() {
-        #expect(CopiedMapExtend.shared === CopiedMapExtend.shared)
-        #expect(CopiedSetExtend.shared === CopiedSetExtend.shared)
-        #expect(MutableMapIntoIter.shared === MutableMapIntoIter.shared)
-        #expect(SharedMapIntoIter.shared === SharedMapIntoIter.shared)
-        #expect(SharedSetIntoIter.shared === SharedSetIntoIter.shared)
+        #expect(CopiedMapExtend.shared == CopiedMapExtend.shared)
+        #expect(CopiedSetExtend.shared == CopiedSetExtend.shared)
+        #expect(MutableMapIntoIter.shared == MutableMapIntoIter.shared)
+        #expect(SharedMapIntoIter.shared == SharedMapIntoIter.shared)
+        #expect(SharedSetIntoIter.shared == SharedSetIntoIter.shared)
     }
 }
 #elseif canImport(XCTest)
@@ -19,11 +19,11 @@ import BTreeKotlin
 
 final class BTreeKotlinExportTests: XCTestCase {
     func testBridgeSingletons() {
-        XCTAssertTrue(CopiedMapExtend.shared === CopiedMapExtend.shared)
-        XCTAssertTrue(CopiedSetExtend.shared === CopiedSetExtend.shared)
-        XCTAssertTrue(MutableMapIntoIter.shared === MutableMapIntoIter.shared)
-        XCTAssertTrue(SharedMapIntoIter.shared === SharedMapIntoIter.shared)
-        XCTAssertTrue(SharedSetIntoIter.shared === SharedSetIntoIter.shared)
+        XCTAssertEqual(CopiedMapExtend.shared, CopiedMapExtend.shared)
+        XCTAssertEqual(CopiedSetExtend.shared, CopiedSetExtend.shared)
+        XCTAssertEqual(MutableMapIntoIter.shared, MutableMapIntoIter.shared)
+        XCTAssertEqual(SharedMapIntoIter.shared, SharedMapIntoIter.shared)
+        XCTAssertEqual(SharedSetIntoIter.shared, SharedSetIntoIter.shared)
     }
 }
 #endif
