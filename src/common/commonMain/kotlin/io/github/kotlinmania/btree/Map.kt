@@ -109,7 +109,7 @@ class BTreeMap<K, V>(
     }
 
     /** Returns `true` if the map contains [key]. */
-    override fun containsKey(key: K): Boolean = get(key) != null
+    override fun containsKey(key: K): Boolean = getKeyValue(key) != null
 
     /** Returns `true` if any entry's value equals [value]. */
     override fun containsValue(value: V): Boolean {
@@ -779,11 +779,14 @@ class BTreeMap<K, V>(
         fun <K : Comparable<K>, V> default(): BTreeMap<K, V> = BTreeMap()
 
         /** Makes a `BTreeMap` from a sorted iterator. */
-        internal fun <K, V> bulkBuildFromSortedIter(iter: Iterator<Pair<K, V>>): BTreeMap<K, V> {
+        internal fun <K, V> bulkBuildFromSortedIter(
+            iter: Iterator<Pair<K, V>>,
+            comparator: Comparator<in K>? = null,
+        ): BTreeMap<K, V> {
             val root = NodeRef.new<K, V>()
             val length = IntArray(1)
             root.bulkPush(DedupSortedIter<K, V, Iterator<Pair<K, V>>>(iter), length)
-            val out = BTreeMap<K, V>()
+            val out = BTreeMap<K, V>(comparator)
             out.root = root
             out.length = length[0]
             return out
@@ -1172,7 +1175,12 @@ class IterMut<K, V> internal constructor(
     internal var length: Int,
     private val map: BTreeMap<K, V>,
 ) : MutableIterator<Pair<K, V>> {
+    private var hasLastKey: Boolean = false
     private var lastKey: K? = null
+    private var hasFrontKey: Boolean = false
+    private var frontKey: K? = null
+    private var hasBackKey: Boolean = false
+    private var backKey: K? = null
 
     override fun hasNext(): Boolean = length > 0
 
@@ -1180,7 +1188,10 @@ class IterMut<K, V> internal constructor(
         if (length == 0) throw NoSuchElementException()
         length -= 1
         val kv = range.nextUnchecked()
+        hasLastKey = true
         lastKey = kv.first
+        hasFrontKey = true
+        frontKey = kv.first
         return kv
     }
 
@@ -1189,7 +1200,10 @@ class IterMut<K, V> internal constructor(
         if (length == 0) return null
         length -= 1
         val kv = range.nextBackUnchecked()
+        hasLastKey = true
         lastKey = kv.first
+        hasBackKey = true
+        backKey = kv.first
         return kv
     }
 
@@ -1213,11 +1227,33 @@ class IterMut<K, V> internal constructor(
     /** Returns an immutable iterator of references to the remaining items. */
     fun iter(): Iter<K, V> = Iter(range.reborrow(), length)
 
-    /** Removes the last-yielded entry from the map. */
+    /** Removes the last-yielded entry from the map and re-seeks remaining bounds. */
+    @Suppress("UNCHECKED_CAST")
     override fun remove() {
-        val k = lastKey ?: throw IllegalStateException("call next() before remove()")
-        map.remove(k)
+        if (!hasLastKey) throw IllegalStateException("call next() before remove()")
+        val keyToRemove = lastKey as K
+        hasLastKey = false
         lastKey = null
+        map.remove(keyToRemove)
+        val rootNode = map.root
+        if (length == 0 || rootNode == null) {
+            range = LazyLeafRange.none()
+            return
+        }
+        val borrowed = rootNode.borrowValmut()
+        val newFront =
+            if (hasFrontKey) {
+                borrowed.lowerBound(SearchBound.Excluded(frontKey as K), map::compareKeys)
+            } else {
+                borrowed.firstLeafEdge()
+            }
+        val newBack =
+            if (hasBackKey) {
+                borrowed.upperBound(SearchBound.Excluded(backKey as K), map::compareKeys)
+            } else {
+                borrowed.lastLeafEdge()
+            }
+        range = LazyLeafRange(LazyLeafHandle.Edge(newFront), LazyLeafHandle.Edge(newBack))
     }
 
     override fun toString(): String = iter().toList().toString()
@@ -1595,18 +1631,13 @@ class IntoValues<K, V> internal constructor(
 @HiddenFromObjC
 class Range<K, V> internal constructor(
     internal var inner: LeafRange<Marker.Immut, K, V>,
-    private var pending: Pair<K, V>? = inner.nextChecked(),
 ) : Iterator<Pair<K, V>> {
-    override fun hasNext(): Boolean = pending != null
+    override fun hasNext(): Boolean = !inner.isEmpty()
 
-    override fun next(): Pair<K, V> {
-        val out = pending ?: throw NoSuchElementException()
-        pending = inner.nextChecked()
-        return out
-    }
+    override fun next(): Pair<K, V> = inner.nextChecked() ?: throw NoSuchElementException()
 
     /** Returns the next entry, or `null` if exhausted. */
-    fun nextOrNull(): Pair<K, V>? = if (hasNext()) next() else null
+    fun nextOrNull(): Pair<K, V>? = inner.nextChecked()
 
     /** Returns the next entry from the back, or `null` if exhausted. */
     fun nextBack(): Pair<K, V>? = inner.nextBackChecked()
@@ -1622,7 +1653,7 @@ class Range<K, V> internal constructor(
 
     fun max(): Pair<K, V>? = nextBack()
 
-    fun clone(): Range<K, V> = Range(inner.clone(), pending)
+    fun clone(): Range<K, V> = Range(inner.clone())
 
     /** Drains the iterator into a list. */
     fun toList(): List<Pair<K, V>> {
@@ -1650,15 +1681,9 @@ class Range<K, V> internal constructor(
 class RangeMut<K, V> internal constructor(
     internal var inner: LeafRange<Marker.ValMut, K, V>,
 ) : Iterator<Pair<K, V>> {
-    private var pending: Pair<K, V>? = inner.nextChecked()
+    override fun hasNext(): Boolean = !inner.isEmpty()
 
-    override fun hasNext(): Boolean = pending != null
-
-    override fun next(): Pair<K, V> {
-        val out = pending ?: throw NoSuchElementException()
-        pending = inner.nextChecked()
-        return out
-    }
+    override fun next(): Pair<K, V> = inner.nextChecked() ?: throw NoSuchElementException()
 
     /** Returns the next entry from the back, or `null` if exhausted. */
     fun nextBack(): Pair<K, V>? = inner.nextBackChecked()
@@ -2257,8 +2282,8 @@ private fun <K, V> entrySetView(map: BTreeMap<K, V>): MutableSet<MutableMap.Muta
         override fun iterator(): MutableIterator<MutableMap.MutableEntry<K, V>> = map.iterMutEntries()
 
         override fun contains(element: MutableMap.MutableEntry<K, V>): Boolean {
-            val v = map[element.key] ?: return false
-            return v == element.value
+            val kv = map.getKeyValue(element.key) ?: return false
+            return kv.second == element.value
         }
     }
 

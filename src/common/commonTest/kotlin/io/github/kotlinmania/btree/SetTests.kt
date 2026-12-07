@@ -1,4 +1,4 @@
-// port-lint: source set/tests.rs
+// port-lint: tests set/tests.rs
 // Derived from the Rust standard library (rust-lang/rust),
 // copyright The Rust Project Developers, dual-licensed Apache-2.0 / MIT.
 package io.github.kotlinmania.btree
@@ -22,11 +22,7 @@ class SetTests {
         m.insert(1)
         m.insert(2)
 
-        // BTreeSet equality is structural; "clone" in Rust is a value copy.
-        // We rebuild a copy by inserting all elements and compare for equality.
-        val copy = BTreeSet<Int>()
-        for (v in m) copy.insert(v)
-        assertEquals(copy, m)
+        assertEquals(m.clone(), m)
     }
 
     @Test
@@ -786,12 +782,7 @@ class SetTests {
         assertEquals(a.popFirst(), 6)
         assertEquals(a.popFirst(), 7)
         assertEquals(a.popFirst(), 8)
-        // Clone via a fresh-set copy so we don't disturb `a` for the next pop.
-        run {
-            val clone = BTreeSet<Int>()
-            for (v in a) clone.insert(v)
-            assertEquals(clone.popLast(), 9)
-        }
+        assertEquals(a.clone().popLast(), 9)
         assertEquals(a.popFirst(), 9)
         assertNull(a.popFirst())
         assertNull(a.popLast())
@@ -819,5 +810,58 @@ class SetTests {
         assertFails {
             set.range(boundsPair(Bound.Excluded(5), Bound.Excluded(5)))
         }
+    }
+
+    @Test
+    fun testRangeNextBackAndLast() {
+        val single = BTreeSet<Int>()
+        single.insert(42)
+        assertEquals(42, single.range(RangeFull).nextBack())
+        assertEquals(42, single.range(RangeFull).last())
+        assertEquals(42, single.range(RangeFull).max())
+
+        val triple = BTreeSet<Int>()
+        triple.insert(1)
+        triple.insert(2)
+        triple.insert(3)
+        val r = triple.range(RangeFull)
+        assertEquals(3, r.nextBack())
+        assertEquals(2, r.nextBack())
+        assertEquals(1, r.nextBack())
+        assertFalse(r.hasNext())
+        assertNull(r.nextBack())
+    }
+
+    @Test
+    fun testCustomComparatorIsSubsetAndSetOps() {
+        val caseInsensitive = Comparator<String> { a, b -> a.lowercase().compareTo(b.lowercase()) }
+        val small = BTreeSet<String>(caseInsensitive)
+        small.insert("Alpha")
+        small.insert("Gamma")
+
+        val large = BTreeSet<String>(caseInsensitive)
+        large.insert("alpha")
+        large.insert("beta")
+        large.insert("gamma")
+
+        assertTrue(small.isSubset(large))
+        assertTrue(large.isSuperset(small))
+
+        val diff = large.sub(small)
+        assertTrue(diff.contains("BETA"))
+        assertFalse(diff.contains("ALPHA"))
+
+        val inter = large.bitand(small)
+        assertTrue(inter.contains("alpha"))
+        assertTrue(inter.contains("GAMMA"))
+        assertEquals(2, inter.size)
+
+        val union = small.bitor(large)
+        assertTrue(union.contains("BETA"))
+        assertEquals(3, union.size)
+
+        val sym = small.bitxor(large)
+        assertTrue(sym.contains("BETA"))
+        assertEquals(1, sym.size)
     }
 }

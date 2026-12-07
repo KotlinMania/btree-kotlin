@@ -80,6 +80,8 @@ private fun <BorrowType : Marker.BorrowType, K, V, R> LeafRange<BorrowType, K, V
     return result
 }
 
+internal fun <BorrowType, K, V> LeafRange<BorrowType, K, V>.isEmpty(): Boolean = isEmptyInternal()
+
 private fun <BorrowType, K, V> LeafRange<BorrowType, K, V>.isEmptyInternal(): Boolean {
     val f = front
     val b = back

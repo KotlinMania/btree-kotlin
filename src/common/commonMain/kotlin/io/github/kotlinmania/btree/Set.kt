@@ -78,7 +78,10 @@ class BTreeSet<T> private constructor(
 
         fun <T : Comparable<T>> from(vararg values: T): BTreeSet<T> = fromIterable(values.asIterable())
 
-        internal fun <T> fromSortedIter(iter: Iterator<T>): BTreeSet<T> {
+        internal fun <T> fromSortedIter(
+            iter: Iterator<T>,
+            comparator: Comparator<in T>? = null,
+        ): BTreeSet<T> {
             val mapped =
                 object : Iterator<Pair<T, SetValZST>> {
                     override fun hasNext(): Boolean = iter.hasNext()
@@ -88,7 +91,7 @@ class BTreeSet<T> private constructor(
                         return Pair(iter.next(), SetValZST)
                     }
                 }
-            val map = BTreeMap.bulkBuildFromSortedIter<T, SetValZST>(mapped)
+            val map = BTreeMap.bulkBuildFromSortedIter<T, SetValZST>(mapped, comparator)
             return BTreeSet(map)
         }
     }
@@ -247,13 +250,14 @@ class BTreeSet<T> private constructor(
         val otherMin = other.first() ?: return false // other is empty
         val otherMax = other.last() ?: return false
         val selfIter = this.iter()
+        val cmpMin = compareElements(selfMin, otherMin)
         when {
-            compareElements(selfMin, otherMin) < 0 -> {
+            cmpMin < 0 -> {
                 return false
             }
 
             // other does not contain selfMin
-            selfMin == otherMin -> {
+            cmpMin == 0 -> {
                 selfIter.next() // selfMin is contained in other, so remove it from consideration
                 // otherMin is now not in selfIter (used below)
             }
@@ -261,13 +265,14 @@ class BTreeSet<T> private constructor(
             else -> { /* selfMin > otherMin: otherMin is not in selfIter (used below) */ }
         }
 
+        val cmpMax = compareElements(selfMax, otherMax)
         when {
-            compareElements(selfMax, otherMax) > 0 -> {
+            cmpMax > 0 -> {
                 return false
             }
 
             // other does not contain selfMax
-            selfMax == otherMax -> {
+            cmpMax == 0 -> {
                 selfIter.nextBack() // selfMax is contained in other, so remove it from consideration
                 // otherMax is now not in selfIter (used below)
             }
@@ -392,7 +397,7 @@ class BTreeSet<T> private constructor(
                 .asSequence()
                 .toList()
                 .iterator()
-        return BTreeSet.fromSortedIter(diffIter)
+        return BTreeSet.fromSortedIter(diffIter, comparator)
     }
 
     fun bitxor(rhs: BTreeSet<T>): BTreeSet<T> {
@@ -402,7 +407,7 @@ class BTreeSet<T> private constructor(
                 .asSequence()
                 .toList()
                 .iterator()
-        return BTreeSet.fromSortedIter(symDiffIter)
+        return BTreeSet.fromSortedIter(symDiffIter, comparator)
     }
 
     fun bitand(rhs: BTreeSet<T>): BTreeSet<T> {
@@ -412,7 +417,7 @@ class BTreeSet<T> private constructor(
                 .asSequence()
                 .toList()
                 .iterator()
-        return BTreeSet.fromSortedIter(intersectionIter)
+        return BTreeSet.fromSortedIter(intersectionIter, comparator)
     }
 
     fun bitor(rhs: BTreeSet<T>): BTreeSet<T> {
@@ -422,7 +427,7 @@ class BTreeSet<T> private constructor(
                 .asSequence()
                 .toList()
                 .iterator()
-        return BTreeSet.fromSortedIter(unionIter)
+        return BTreeSet.fromSortedIter(unionIter, comparator)
     }
 
     // ---- remove / take / retain / append / splitOff / extractIf -----------

@@ -1,4 +1,4 @@
-// port-lint: source map/tests.rs
+// port-lint: tests map/tests.rs
 // Derived from the Rust standard library (rust-lang/rust),
 // copyright The Rust Project Developers, dual-licensed Apache-2.0 / MIT.
 package io.github.kotlinmania.btree
@@ -15,6 +15,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val MIN_INSERTS_HEIGHT_1: Int = CAPACITY + 1
@@ -348,40 +349,27 @@ class MapTests {
         val map = BTreeMap<Int, Int>()
         for (i in 0 until size) map.insert(i, i)
 
-        fun test(
+        fun testBack(
             size: Int,
-            iter: Iterator<Pair<Int, Int>>,
+            nextBack: () -> Pair<Int, Int>?,
         ) {
             for (i in 0 until size) {
-                assertEquals(Pair(size - i - 1, size - i - 1), iter.next())
+                assertEquals(Pair(size - i - 1, size - i - 1), nextBack())
             }
-            assertEquals(false, iter.hasNext())
+            assertNull(nextBack())
         }
 
-        test(
-            size,
-            map
-                .iter()
-                .toList()
-                .reversed()
-                .iterator(),
-        )
-        test(
-            size,
-            map
-                .iterMut()
-                .toList()
-                .reversed()
-                .iterator(),
-        )
-        test(
-            size,
-            map
-                .intoIter()
-                .toList()
-                .reversed()
-                .iterator(),
-        )
+        val iter = map.iter()
+        testBack(size) { iter.nextBack() }
+        assertFalse(iter.hasNext())
+
+        val iterMut = map.iterMut()
+        testBack(size) { iterMut.nextBack() }
+        assertFalse(iterMut.hasNext())
+
+        val intoIter = map.intoIter()
+        testBack(size) { intoIter.nextBack() }
+        assertFalse(intoIter.hasNext())
     }
 
     // Specifically tests iterMut's ability to mutate the value of pairs in-line.
@@ -551,25 +539,29 @@ class MapTests {
         val map = BTreeMap<Int, Int>()
         for (i in 0 until size) map.insert(i, i)
 
-        fun test(
+        fun testMixed(
             size: Int,
-            iter: Iterator<Pair<Int, Int>>,
+            nextFront: () -> Pair<Int, Int>,
+            nextBack: () -> Pair<Int, Int>?,
+            hasNext: () -> Boolean,
         ) {
-            val list = iter.asSequence().toList()
-            var head = 0
-            var tail = list.size - 1
             for (i in 0 until size / 4) {
-                assertEquals(Pair(i, i), list[head++])
-                assertEquals(Pair(size - i - 1, size - i - 1), list[tail--])
+                assertEquals(Pair(i, i), nextFront())
+                assertEquals(Pair(size - i - 1, size - i - 1), nextBack())
             }
             for (i in size / 4 until size * 3 / 4) {
-                assertEquals(Pair(i, i), list[head++])
+                assertEquals(Pair(i, i), nextFront())
             }
-            assertEquals(head, tail + 1)
+            assertFalse(hasNext())
+            assertNull(nextBack())
         }
-        test(size, map.iter())
-        test(size, map.iterMut())
-        test(size, map.intoIter())
+
+        val iter = map.iter()
+        testMixed(size, { iter.next() }, { iter.nextBack() }, { iter.hasNext() })
+        val iterMut = map.iterMut()
+        testMixed(size, { iterMut.next() }, { iterMut.nextBack() }, { iterMut.hasNext() })
+        val intoIter = map.intoIter()
+        testMixed(size, { intoIter.next() }, { intoIter.nextBack() }, { intoIter.hasNext() })
     }
 
     @Test
@@ -2685,5 +2677,140 @@ class MapTests {
         assertEquals("two", a.get(2))
         assertEquals("three", a.get(3))
         a.assertStrictlyAscending()
+    }
+
+    @Test
+    fun testRangeAndRangeMutNextBackLastMaxToString() {
+        val empty = BTreeMap<Int, Int>()
+        assertNull(empty.range(RangeFull).nextBack())
+        assertNull(empty.range(RangeFull).last())
+        assertNull(empty.range(RangeFull).max())
+        assertNull(empty.rangeMut(RangeFull).nextBack())
+        assertEquals("[]", empty.rangeMut(RangeFull).toString())
+
+        val single = BTreeMap<Int, Int>()
+        single.insert(1, 10)
+        assertEquals(Pair(1, 10), single.range(RangeFull).nextBack())
+        assertEquals(Pair(1, 10), single.range(RangeFull).last())
+        assertEquals(Pair(1, 10), single.range(RangeFull).max())
+        val rSingle = single.range(RangeFull)
+        assertEquals(Pair(1, 10), rSingle.nextBack())
+        assertFalse(rSingle.hasNext())
+        assertNull(rSingle.nextBack())
+
+        assertEquals(Pair(1, 10), single.rangeMut(RangeFull).nextBack())
+        assertEquals(Pair(1, 10), single.rangeMut(RangeFull).last())
+        assertEquals(Pair(1, 10), single.rangeMut(RangeFull).max())
+        assertEquals("[(1, 10)]", single.rangeMut(RangeFull).toString())
+
+        val triple = BTreeMap<Int, Int>()
+        triple.insert(1, 10)
+        triple.insert(2, 20)
+        triple.insert(3, 30)
+        val rBack = triple.range(RangeFull)
+        assertEquals(Pair(3, 30), rBack.nextBack())
+        assertEquals(Pair(2, 20), rBack.nextBack())
+        assertEquals(Pair(1, 10), rBack.nextBack())
+        assertFalse(rBack.hasNext())
+        assertNull(rBack.nextBack())
+
+        val rmBack = triple.rangeMut(RangeFull)
+        assertEquals("[(1, 10), (2, 20), (3, 30)]", rmBack.toString())
+        assertEquals(Pair(1, 10), rmBack.next())
+        assertEquals(Pair(3, 30), rmBack.nextBack())
+        assertEquals(Pair(2, 20), rmBack.nextBack())
+        assertFalse(rmBack.hasNext())
+        assertNull(rmBack.nextBack())
+    }
+
+    @Test
+    fun testIterMutRemoveReSeeksAcrossMultiLevelTree() {
+        val two = BTreeMap<Int, Int>()
+        two.insert(1, 10)
+        two.insert(2, 20)
+        val it2 = two.entries.iterator()
+        val seen2 = mutableListOf<Int>()
+        while (it2.hasNext()) {
+            val e = it2.next()
+            seen2.add(e.key)
+            it2.remove()
+        }
+        assertEquals(listOf(1, 2), seen2)
+        assertTrue(two.isEmpty())
+
+        val big = BTreeMap<Int, Int>()
+        for (i in 0 until 200) big.insert(i, i * 10)
+        val itBig = big.entries.iterator()
+        val visited = mutableListOf<Int>()
+        while (itBig.hasNext()) {
+            val e = itBig.next()
+            visited.add(e.key)
+            if (e.key % 2 == 0) {
+                itBig.remove()
+            }
+        }
+        assertEquals((0 until 200).toList(), visited)
+        assertEquals(100, big.size)
+        big.check()
+        assertEquals((1 until 200 step 2).toList(), big.keys().toList())
+
+        val mixed = BTreeMap<Int, Int>()
+        for (i in 1..5) mixed.insert(i, i)
+        val itMixed = mixed.iterMut()
+        assertEquals(Pair(1, 1), itMixed.next())
+        assertEquals(Pair(5, 5), itMixed.nextBack())
+        itMixed.remove()
+        assertEquals(Pair(2, 2), itMixed.next())
+        itMixed.remove()
+        assertEquals(Pair(4, 4), itMixed.nextBack())
+        itMixed.remove()
+        assertEquals(Pair(3, 3), itMixed.next())
+        assertFalse(itMixed.hasNext())
+        assertEquals(listOf(1, 3), mixed.keys().toList())
+        mixed.check()
+    }
+
+    @Test
+    fun testContainsKeyAndEntriesContainsWithNullableValues() {
+        val map = BTreeMap<Int, String?>()
+        map.insert(1, null)
+        map.insert(2, "two")
+
+        assertTrue(map.containsKey(1))
+        assertTrue(map.containsKey(2))
+        assertFalse(map.containsKey(3))
+
+        val entry1 = map.entries.first { it.key == 1 }
+        val entry2 = map.entries.first { it.key == 2 }
+        assertTrue(map.entries.contains(entry1))
+        assertTrue(map.entries.contains(entry2))
+        val absentNullEntry =
+            object : MutableMap.MutableEntry<Int, String?> {
+                override val key: Int = 99
+                override val value: String? = null
+
+                override fun setValue(newValue: String?): String? = null
+            }
+        assertFalse(map.entries.contains(absentNullEntry))
+    }
+
+    @Test
+    fun testComparatorReturningIntMinValue() {
+        val extremeComparator =
+            Comparator<Int> { a, b ->
+                when {
+                    a < b -> Int.MIN_VALUE
+                    a > b -> Int.MAX_VALUE
+                    else -> 0
+                }
+            }
+        val map = BTreeMap<Int, Int>(extremeComparator)
+        for (i in 0 until 50) map.insert(i, i * 2)
+        for (i in 0 until 50) {
+            assertEquals(i * 2, map.get(i))
+            assertTrue(map.containsKey(i))
+        }
+        assertNull(map.get(999))
+        map.check()
     }
 }
