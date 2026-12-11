@@ -1,11 +1,8 @@
 // port-lint: source map.rs
 // Derived from the Rust standard library (rust-lang/rust),
 // copyright The Rust Project Developers, dual-licensed Apache-2.0 / MIT.
-@file:OptIn(kotlin.experimental.ExperimentalObjCRefinement::class)
 
 package io.github.kotlinmania.btree
-
-import kotlin.native.HiddenFromObjC
 
 /**
  * Minimum number of elements in a node that is not a root.
@@ -23,7 +20,6 @@ internal const val MIN_LEN: Int = MIN_LEN_AFTER_SPLIT
  * Implements [MutableMap] so consumers can import the Kotlin collections idioms
  * for free.
  */
-@HiddenFromObjC
 class BTreeMap<K, V>(
     internal val comparator: Comparator<in K>? = null,
 ) : MutableMap<K, V> {
@@ -109,7 +105,7 @@ class BTreeMap<K, V>(
     }
 
     /** Returns `true` if the map contains [key]. */
-    override fun containsKey(key: K): Boolean = get(key) != null
+    override fun containsKey(key: K): Boolean = getKeyValue(key) != null
 
     /** Returns `true` if any entry's value equals [value]. */
     override fun containsValue(value: V): Boolean {
@@ -680,11 +676,9 @@ class BTreeMap<K, V>(
     }
 
     /** Gets an iterator over the keys of the map, in sorted order. */
-    @HiddenFromObjC
     fun keys(): Keys<K, V> = Keys(iter())
 
     /** Gets an iterator over the values of the map, in order by key. */
-    @HiddenFromObjC
     fun values(): Values<K, V> = Values(iter())
 
     /** Gets a mutable iterator over the values of the map. */
@@ -756,7 +750,6 @@ class BTreeMap<K, V>(
 
     companion object {
         /** Makes a new, empty `BTreeMap`. Does not allocate anything on its own. */
-        @HiddenFromObjC
         fun <K : Comparable<K>, V> new(): BTreeMap<K, V> = BTreeMap()
 
         /**
@@ -775,15 +768,17 @@ class BTreeMap<K, V>(
         }
 
         /** Creates an empty `BTreeMap`. */
-        @HiddenFromObjC
         fun <K : Comparable<K>, V> default(): BTreeMap<K, V> = BTreeMap()
 
         /** Makes a `BTreeMap` from a sorted iterator. */
-        internal fun <K, V> bulkBuildFromSortedIter(iter: Iterator<Pair<K, V>>): BTreeMap<K, V> {
+        internal fun <K, V> bulkBuildFromSortedIter(
+            iter: Iterator<Pair<K, V>>,
+            comparator: Comparator<in K>? = null,
+        ): BTreeMap<K, V> {
             val root = NodeRef.new<K, V>()
             val length = IntArray(1)
             root.bulkPush(DedupSortedIter<K, V, Iterator<Pair<K, V>>>(iter), length)
-            val out = BTreeMap<K, V>()
+            val out = BTreeMap<K, V>(comparator)
             out.root = root
             out.length = length[0]
             return out
@@ -1014,13 +1009,11 @@ object MutableMapIntoIter
 
 object CopiedMapExtend
 
-@HiddenFromObjC
 fun <K, V> BTreeMap<K, V>.intoIter(route: SharedMapIntoIter): Iter<K, V> =
     when (route) {
         SharedMapIntoIter -> iter()
     }
 
-@HiddenFromObjC
 fun <K, V> BTreeMap<K, V>.intoIter(route: MutableMapIntoIter): IterMut<K, V> =
     when (route) {
         MutableMapIntoIter -> iterMut()
@@ -1107,7 +1100,6 @@ internal fun <K> BTreeMap<K, SetValZST>.getOrInsertWith(
  * with read-only `setValue` (throws — entries from [BTreeMap.iter] are not
  * mutable through `setValue`; use [BTreeMap.iterMut] for that).
  */
-@HiddenFromObjC
 class Iter<K, V> internal constructor(
     internal var range: LazyLeafRange<Marker.Immut, K, V>,
     internal var length: Int,
@@ -1153,7 +1145,6 @@ class Iter<K, V> internal constructor(
         /**
          * Creates an empty [Iter].
          */
-        @HiddenFromObjC
         fun <K, V> default(): Iter<K, V> = Iter(LazyLeafRange.none(), 0)
     }
 }
@@ -1166,13 +1157,17 @@ class Iter<K, V> internal constructor(
  * A mutable iterator over the entries of a `BTreeMap`. The yielded entries
  * support `setValue` for in-place value updates.
  */
-@HiddenFromObjC
 class IterMut<K, V> internal constructor(
     internal var range: LazyLeafRange<Marker.ValMut, K, V>,
     internal var length: Int,
     private val map: BTreeMap<K, V>,
 ) : MutableIterator<Pair<K, V>> {
+    private var hasLastKey: Boolean = false
     private var lastKey: K? = null
+    private var hasFrontKey: Boolean = false
+    private var frontKey: K? = null
+    private var hasBackKey: Boolean = false
+    private var backKey: K? = null
 
     override fun hasNext(): Boolean = length > 0
 
@@ -1180,7 +1175,10 @@ class IterMut<K, V> internal constructor(
         if (length == 0) throw NoSuchElementException()
         length -= 1
         val kv = range.nextUnchecked()
+        hasLastKey = true
         lastKey = kv.first
+        hasFrontKey = true
+        frontKey = kv.first
         return kv
     }
 
@@ -1189,7 +1187,10 @@ class IterMut<K, V> internal constructor(
         if (length == 0) return null
         length -= 1
         val kv = range.nextBackUnchecked()
+        hasLastKey = true
         lastKey = kv.first
+        hasBackKey = true
+        backKey = kv.first
         return kv
     }
 
@@ -1213,11 +1214,33 @@ class IterMut<K, V> internal constructor(
     /** Returns an immutable iterator of references to the remaining items. */
     fun iter(): Iter<K, V> = Iter(range.reborrow(), length)
 
-    /** Removes the last-yielded entry from the map. */
+    /** Removes the last-yielded entry from the map and re-seeks remaining bounds. */
+    @Suppress("UNCHECKED_CAST")
     override fun remove() {
-        val k = lastKey ?: throw IllegalStateException("call next() before remove()")
-        map.remove(k)
+        if (!hasLastKey) throw IllegalStateException("call next() before remove()")
+        val keyToRemove = lastKey as K
+        hasLastKey = false
         lastKey = null
+        map.remove(keyToRemove)
+        val rootNode = map.root
+        if (length == 0 || rootNode == null) {
+            range = LazyLeafRange.none()
+            return
+        }
+        val borrowed = rootNode.borrowValmut()
+        val newFront =
+            if (hasFrontKey) {
+                borrowed.lowerBound(SearchBound.Excluded(frontKey as K), map::compareKeys)
+            } else {
+                borrowed.firstLeafEdge()
+            }
+        val newBack =
+            if (hasBackKey) {
+                borrowed.upperBound(SearchBound.Excluded(backKey as K), map::compareKeys)
+            } else {
+                borrowed.lastLeafEdge()
+            }
+        range = LazyLeafRange(LazyLeafHandle.Edge(newFront), LazyLeafHandle.Edge(newBack))
     }
 
     override fun toString(): String = iter().toList().toString()
@@ -1226,7 +1249,6 @@ class IterMut<K, V> internal constructor(
         /**
          * Creates an empty [IterMut].
          */
-        @HiddenFromObjC
         fun <K, V> default(): IterMut<K, V> = IterMut(LazyLeafRange.none(), 0, BTreeMap())
     }
 }
@@ -1265,7 +1287,6 @@ private fun <K, V> mutEntry(
  * An owning iterator over the entries of a `BTreeMap`, sorted by key. Walks
  * a dying tree, dropping the link to each node as it advances.
  */
-@HiddenFromObjC
 class IntoIter<K, V> internal constructor(
     internal var range: LazyLeafRange<Marker.Dying, K, V>,
     internal var length: Int,
@@ -1360,7 +1381,6 @@ class IntoIter<K, V> internal constructor(
         /**
          * Creates an empty [IntoIter].
          */
-        @HiddenFromObjC
         fun <K, V> default(): IntoIter<K, V> = IntoIter(LazyLeafRange.none(), 0)
     }
 }
@@ -1370,7 +1390,6 @@ class IntoIter<K, V> internal constructor(
 // ============================================================================
 
 /** An iterator over the keys of a `BTreeMap`. */
-@HiddenFromObjC
 class Keys<K, V> internal constructor(
     internal val inner: Iter<K, V>,
 ) : Iterator<K> {
@@ -1407,13 +1426,11 @@ class Keys<K, V> internal constructor(
         /**
          * Creates an empty [Keys].
          */
-        @HiddenFromObjC
         fun <K, V> default(): Keys<K, V> = Keys(Iter.default())
     }
 }
 
 /** An iterator over the values of a `BTreeMap`. */
-@HiddenFromObjC
 class Values<K, V> internal constructor(
     internal val inner: Iter<K, V>,
 ) : Iterator<V> {
@@ -1446,13 +1463,11 @@ class Values<K, V> internal constructor(
         /**
          * Creates an empty [Values].
          */
-        @HiddenFromObjC
         fun <K, V> default(): Values<K, V> = Values(Iter.default())
     }
 }
 
 /** A mutable iterator over the values of a `BTreeMap`. */
-@HiddenFromObjC
 class ValuesMut<K, V> internal constructor(
     internal val inner: IterMut<K, V>,
 ) : MutableIterator<V> {
@@ -1490,13 +1505,11 @@ class ValuesMut<K, V> internal constructor(
         /**
          * Creates an empty [ValuesMut].
          */
-        @HiddenFromObjC
         fun <K, V> default(): ValuesMut<K, V> = ValuesMut(IterMut.default())
     }
 }
 
 /** An owning iterator over the keys of a `BTreeMap`. */
-@HiddenFromObjC
 class IntoKeys<K, V> internal constructor(
     internal val inner: IntoIter<K, V>,
 ) : Iterator<K> {
@@ -1536,13 +1549,11 @@ class IntoKeys<K, V> internal constructor(
         /**
          * Creates an empty [IntoKeys].
          */
-        @HiddenFromObjC
         fun <K, V> default(): IntoKeys<K, V> = IntoKeys(IntoIter.default())
     }
 }
 
 /** An owning iterator over the values of a `BTreeMap`. */
-@HiddenFromObjC
 class IntoValues<K, V> internal constructor(
     internal val inner: IntoIter<K, V>,
 ) : Iterator<V> {
@@ -1578,7 +1589,6 @@ class IntoValues<K, V> internal constructor(
         /**
          * Creates an empty [IntoValues].
          */
-        @HiddenFromObjC
         fun <K, V> default(): IntoValues<K, V> = IntoValues(IntoIter.default())
     }
 }
@@ -1592,21 +1602,15 @@ class IntoValues<K, V> internal constructor(
  *
  * Constructed via [BTreeMap.range].
  */
-@HiddenFromObjC
 class Range<K, V> internal constructor(
     internal var inner: LeafRange<Marker.Immut, K, V>,
-    private var pending: Pair<K, V>? = inner.nextChecked(),
 ) : Iterator<Pair<K, V>> {
-    override fun hasNext(): Boolean = pending != null
+    override fun hasNext(): Boolean = !inner.isEmpty()
 
-    override fun next(): Pair<K, V> {
-        val out = pending ?: throw NoSuchElementException()
-        pending = inner.nextChecked()
-        return out
-    }
+    override fun next(): Pair<K, V> = inner.nextChecked() ?: throw NoSuchElementException()
 
     /** Returns the next entry, or `null` if exhausted. */
-    fun nextOrNull(): Pair<K, V>? = if (hasNext()) next() else null
+    fun nextOrNull(): Pair<K, V>? = inner.nextChecked()
 
     /** Returns the next entry from the back, or `null` if exhausted. */
     fun nextBack(): Pair<K, V>? = inner.nextBackChecked()
@@ -1622,7 +1626,7 @@ class Range<K, V> internal constructor(
 
     fun max(): Pair<K, V>? = nextBack()
 
-    fun clone(): Range<K, V> = Range(inner.clone(), pending)
+    fun clone(): Range<K, V> = Range(inner.clone())
 
     /** Drains the iterator into a list. */
     fun toList(): List<Pair<K, V>> {
@@ -1637,7 +1641,6 @@ class Range<K, V> internal constructor(
         /**
          * Creates an empty [Range].
          */
-        @HiddenFromObjC
         fun <K, V> default(): Range<K, V> = Range(LeafRange.none())
     }
 }
@@ -1646,19 +1649,12 @@ class Range<K, V> internal constructor(
  * A mutable iterator over a sub-range of entries in a `BTreeMap`. Constructed
  * via [BTreeMap.rangeMut].
  */
-@HiddenFromObjC
 class RangeMut<K, V> internal constructor(
     internal var inner: LeafRange<Marker.ValMut, K, V>,
 ) : Iterator<Pair<K, V>> {
-    private var pending: Pair<K, V>? = inner.nextChecked()
+    override fun hasNext(): Boolean = !inner.isEmpty()
 
-    override fun hasNext(): Boolean = pending != null
-
-    override fun next(): Pair<K, V> {
-        val out = pending ?: throw NoSuchElementException()
-        pending = inner.nextChecked()
-        return out
-    }
+    override fun next(): Pair<K, V> = inner.nextChecked() ?: throw NoSuchElementException()
 
     /** Returns the next entry from the back, or `null` if exhausted. */
     fun nextBack(): Pair<K, V>? = inner.nextBackChecked()
@@ -1684,7 +1680,6 @@ class RangeMut<K, V> internal constructor(
         /**
          * Creates an empty [RangeMut].
          */
-        @HiddenFromObjC
         fun <K, V> default(): RangeMut<K, V> = RangeMut(LeafRange.none())
     }
 }
@@ -1702,7 +1697,6 @@ class RangeMut<K, V> internal constructor(
  * elements stay in the map; consumers must drive the iterator to completion
  * if they want every match removed.
  */
-@HiddenFromObjC
 class ExtractIf<K, V> internal constructor(
     internal val inner: ExtractIfInner<K, V>,
     internal val pred: (K, V) -> Boolean,
@@ -1815,7 +1809,6 @@ internal class ExtractIfInner<K, V>(
  * Cursors point to a gap between two elements and operate on the immediately
  * adjacent ones.
  */
-@HiddenFromObjC
 class Cursor<K, V> internal constructor(
     internal var current: Handle<NodeRef<Marker.Immut, K, V, Marker.Leaf>, Marker.Edge>?,
     internal var root: NodeRef<Marker.Owned, K, V, Marker.LeafOrInternal>?,
@@ -1899,7 +1892,6 @@ class Cursor<K, V> internal constructor(
  * (ascending key order). [CursorMutKey] is the lower-level variant that
  * allows mutating keys directly with the additional caller obligation.
  */
-@HiddenFromObjC
 class CursorMut<K, V> internal constructor(
     internal val inner: CursorMutKey<K, V>,
 ) {
@@ -1990,7 +1982,6 @@ class CursorMut<K, V> internal constructor(
  * Mutating keys can violate the `BTreeMap` invariants. The caller is
  * responsible for keeping the tree in valid state.
  */
-@HiddenFromObjC
 class CursorMutKey<K, V> internal constructor(
     internal var current: Handle<NodeRef<Marker.Mut, K, V, Marker.Leaf>, Marker.Edge>?,
     internal val dormantMap: DormantMutRef<BTreeMap<K, V>>,
@@ -2236,7 +2227,6 @@ class CursorMutKey<K, V> internal constructor(
  * the key being inserted is not properly ordered with regards to its
  * neighbours.
  */
-@HiddenFromObjC
 class UnorderedKeyError : Exception("key is not properly ordered relative to neighbors") {
     override fun toString(): String = "UnorderedKeyError"
 }
@@ -2257,8 +2247,8 @@ private fun <K, V> entrySetView(map: BTreeMap<K, V>): MutableSet<MutableMap.Muta
         override fun iterator(): MutableIterator<MutableMap.MutableEntry<K, V>> = map.iterMutEntries()
 
         override fun contains(element: MutableMap.MutableEntry<K, V>): Boolean {
-            val v = map[element.key] ?: return false
-            return v == element.value
+            val kv = map.getKeyValue(element.key) ?: return false
+            return kv.second == element.value
         }
     }
 

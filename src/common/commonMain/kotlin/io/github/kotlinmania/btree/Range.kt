@@ -1,11 +1,8 @@
 // port-lint: source range.rs
 // Derived from the Rust standard library (rust-lang/rust),
 // copyright The Rust Project Developers, dual-licensed Apache-2.0 / MIT.
-@file:OptIn(kotlin.experimental.ExperimentalObjCRefinement::class)
 
 package io.github.kotlinmania.btree
-
-import kotlin.native.HiddenFromObjC
 
 /**
  * An unbounded range (`..`).
@@ -13,7 +10,6 @@ import kotlin.native.HiddenFromObjC
  * `RangeFull` is primarily used as a slicing index, its shorthand is `..`.
  * It cannot serve as an `Iterator` because it doesn't have a starting point.
  */
-@HiddenFromObjC
 data object RangeFull : RangeBounds<Nothing> {
     override fun toString(): String = ".."
 
@@ -32,7 +28,6 @@ data object RangeFull : RangeBounds<Nothing> {
  * The range `start..end` contains all values with `start <= x < end`.
  * It is empty if `start >= end`.
  */
-@HiddenFromObjC
 data class OpsRange<Idx : Comparable<Idx>>(
     /** The lower bound of the range (inclusive). */
     val start: Idx,
@@ -74,7 +69,6 @@ data class OpsRange<Idx : Comparable<Idx>>(
  * trait. For primitive integers, this follows the normal rules, and respects
  * the overflow checks profile (panic in debug, wrap in release).
  */
-@HiddenFromObjC
 data class RangeFrom<Idx : Comparable<Idx>>(
     /** The lower bound of the range (inclusive). */
     val start: Idx,
@@ -98,7 +92,6 @@ data class RangeFrom<Idx : Comparable<Idx>>(
  * The `RangeTo` `..end` contains all values with `x < end`.
  * It cannot serve as an `Iterator` because it doesn't have a starting point.
  */
-@HiddenFromObjC
 data class RangeTo<Idx : Comparable<Idx>>(
     /** The upper bound of the range (exclusive). */
     val end: Idx,
@@ -126,7 +119,6 @@ data class RangeTo<Idx : Comparable<Idx>>(
  * iteration has finished are unspecified other than that `isEmpty()`
  * will return `true` once no more values will be produced.
  */
-@HiddenFromObjC
 class RangeInclusive<Idx : Comparable<Idx>>(
     start: Idx,
     end: Idx,
@@ -226,7 +218,6 @@ internal fun RangeInclusive<Int>.intoSliceRange(): OpsRange<Int> {
  * The `RangeToInclusive` `..=end` contains all values with `x <= end`.
  * It cannot serve as an `Iterator` because it doesn't have a starting point.
  */
-@HiddenFromObjC
 data class RangeToInclusive<Idx : Comparable<Idx>>(
     /** The upper bound of the range (inclusive) */
     val end: Idx,
@@ -255,7 +246,6 @@ data class RangeToInclusive<Idx : Comparable<Idx>>(
  * (1..12).endBound()   == Excluded(12)
  * ```
  */
-@HiddenFromObjC
 sealed class Bound<out T> {
     /** An inclusive bound. */
     data class Included<T>(
@@ -299,13 +289,11 @@ sealed class Bound<out T> {
 /**
  * Map a `Bound<T>` to a `Bound<T>` by cloning the contents of the bound.
  */
-@HiddenFromObjC
 fun <T> Bound<T>.cloned(): Bound<T> = this
 
 /**
  * Map a `Bound<T>` to a `Bound<T>` by copying the contents of the bound.
  */
-@HiddenFromObjC
 fun <T> Bound<T>.copied(): Bound<T> = this
 
 /**
@@ -321,7 +309,6 @@ fun <T> Bound<T>.copied(): Bound<T> = this
  * provide a specialised body, exactly mirroring Rust's per-impl override
  * of a default method.
  */
-@HiddenFromObjC
 interface RangeBounds<T> {
     /**
      * Start index bound. Returns the start value as a `Bound`.
@@ -340,7 +327,6 @@ interface RangeBounds<T> {
  * trait-bound on the method's generic parameter as a method-level Kotlin
  * generic bound.
  */
-@HiddenFromObjC
 fun <T : Comparable<T>> RangeBounds<T>.contains(item: T): Boolean {
     val startOk =
         when (val s = startBound()) {
@@ -362,7 +348,6 @@ fun <T : Comparable<T>> RangeBounds<T>.contains(item: T): Boolean {
  * of upstream `RangeBounds.isEmpty` and its `T : PartialOrd` clause
  * as a method-level Kotlin generic bound.
  */
-@HiddenFromObjC
 fun <T : Comparable<T>> RangeBounds<T>.isEmpty(): Boolean {
     val s = startBound()
     val e = endBound()
@@ -388,7 +373,6 @@ fun <T : Comparable<T>> RangeBounds<T>.isEmpty(): Boolean {
  * Used to convert a range into start and end bounds, consuming the
  * range by value.
  */
-@HiddenFromObjC
 interface IntoBounds<T : Comparable<T>> : RangeBounds<T> {
     /**
      * Convert this range into the start and end bounds.
@@ -489,7 +473,6 @@ interface IntoBounds<T : Comparable<T>> : RangeBounds<T> {
  * Wrapper around a pair of [Bound]s that implements [RangeBounds]. [boundsPair]
  * gives a concise factory.
  */
-@HiddenFromObjC
 data class BoundsPair<T : Comparable<T>>(
     val startBoundValue: Bound<T>,
     val endBoundValue: Bound<T>,
@@ -502,7 +485,6 @@ data class BoundsPair<T : Comparable<T>>(
 }
 
 /** Convenience factory for a [BoundsPair] from a start and end bound. */
-@HiddenFromObjC
 fun <T : Comparable<T>> boundsPair(
     start: Bound<T>,
     end: Bound<T>,
@@ -512,19 +494,15 @@ fun <T : Comparable<T>> boundsPair(
 fun RangeFull.intoBounds(): Pair<Bound<Nothing>, Bound<Nothing>> = Pair(Bound.Unbounded, Bound.Unbounded)
 
 /** [IntoBounds] for [RangeFrom]. */
-@HiddenFromObjC
 fun <T : Comparable<T>> RangeFrom<T>.intoBounds(): Pair<Bound<T>, Bound<T>> = Pair(Bound.Included(start), Bound.Unbounded)
 
 /** [IntoBounds] for [RangeTo]. */
-@HiddenFromObjC
 fun <T : Comparable<T>> RangeTo<T>.intoBounds(): Pair<Bound<T>, Bound<T>> = Pair(Bound.Unbounded, Bound.Excluded(end))
 
 /** [IntoBounds] for [OpsRange]. */
-@HiddenFromObjC
 fun <T : Comparable<T>> OpsRange<T>.intoBounds(): Pair<Bound<T>, Bound<T>> = Pair(Bound.Included(start), Bound.Excluded(end))
 
 /** [IntoBounds] for [RangeInclusive]. */
-@HiddenFromObjC
 fun <T : Comparable<T>> RangeInclusive<T>.intoBounds(): Pair<Bound<T>, Bound<T>> =
     Pair(
         Bound.Included(start),
@@ -538,7 +516,6 @@ fun <T : Comparable<T>> RangeInclusive<T>.intoBounds(): Pair<Bound<T>, Bound<T>>
     )
 
 /** [IntoBounds] for [RangeToInclusive]. */
-@HiddenFromObjC
 fun <T : Comparable<T>> RangeToInclusive<T>.intoBounds(): Pair<Bound<T>, Bound<T>> = Pair(Bound.Unbounded, Bound.Included(end))
 
 /**
@@ -562,7 +539,6 @@ enum class OneSidedRangeBound {
  * return [Bound.Unbounded] from one of [RangeBounds.startBound] or
  * [RangeBounds.endBound].
  */
-@HiddenFromObjC
 interface OneSidedRange<T : Comparable<T>> : RangeBounds<T> {
     /**
      * An internal-only helper function for `splitOff` and
@@ -572,13 +548,10 @@ interface OneSidedRange<T : Comparable<T>> : RangeBounds<T> {
 }
 
 /** [OneSidedRange.bound] for [RangeTo]. */
-@HiddenFromObjC
 fun <T : Comparable<T>> RangeTo<T>.bound(): Pair<OneSidedRangeBound, T> = Pair(OneSidedRangeBound.End, end)
 
 /** [OneSidedRange.bound] for [RangeFrom]. */
-@HiddenFromObjC
 fun <T : Comparable<T>> RangeFrom<T>.bound(): Pair<OneSidedRangeBound, T> = Pair(OneSidedRangeBound.StartInclusive, start)
 
 /** [OneSidedRange.bound] for [RangeToInclusive]. */
-@HiddenFromObjC
 fun <T : Comparable<T>> RangeToInclusive<T>.bound(): Pair<OneSidedRangeBound, T> = Pair(OneSidedRangeBound.EndInclusive, end)

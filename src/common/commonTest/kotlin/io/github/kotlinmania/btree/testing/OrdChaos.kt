@@ -1,4 +1,4 @@
-// port-lint: source testing/ord_chaos.rs
+// port-lint: tests testing/ord_chaos.rs
 // Derived from the Rust standard library (rust-lang/rust),
 // copyright The Rust Project Developers, dual-licensed Apache-2.0 / MIT.
 package io.github.kotlinmania.btree.testing

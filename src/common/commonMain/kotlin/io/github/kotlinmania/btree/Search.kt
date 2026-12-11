@@ -342,14 +342,14 @@ private fun <BorrowType, K, V, Type, Q> NodeRef<BorrowType, K, V, Type>.findKeyI
     check(startIndex <= keys.size)
     for (offset in 0 until (keys.size - startIndex)) {
         val k = keys[startIndex + offset]
-        // `K : Comparable<Q>` means we invert: compare k to key, then negate.
-        // Equivalently, use `-k.compareTo(key)` so that:
-        //   key > k  -> Greater (positive)
-        //   key == k -> Equal   (zero)
-        //   key < k  -> Less    (negative)
-        val cmp = -compare(k, key)
+        // `K : Comparable<Q>` compares `k` to `key` without negating (which
+        // would overflow on `Int.MIN_VALUE`):
+        //   k < key  (cmp < 0)  -> key > k  (Ordering::Greater)
+        //   k == key (cmp == 0) -> key == k (Ordering::Equal)
+        //   k > key  (cmp > 0)  -> key < k  (Ordering::Less)
+        val cmp = compare(k, key)
         when {
-            cmp > 0 -> {}
+            cmp < 0 -> {}
 
             // Ordering::Greater
             cmp == 0 -> {
